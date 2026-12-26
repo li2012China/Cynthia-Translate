@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+release-new/
+Cynthia Translate Desktop/
+.workbuddy/
+*.log
+.DS_Store
+Thumbs.db

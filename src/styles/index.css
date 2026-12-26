@@ -1,0 +1,376 @@
+@import 'tailwindcss';
+
+:root {
+  --font-size: 16px;
+  --cynthia-ink: #182440;
+  --cynthia-muted: #4d5c78;
+  --cynthia-accent: #5753b5;
+  --cynthia-glass: border border-white/95 bg-white/54 shadow-[inset_0_1px_2px_#fff,0_12px_35px_#384a8214] backdrop-blur-2xl;
+  --liquid-ox: 88%;
+  --liquid-oy: 60px;
+}
+
+/* 注册为可插值属性，光标高光才能像液体一样流动而非瞬移 */
+@property --lx { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
+@property --ly { syntax: '<length-percentage>'; inherits: false; initial-value: 50%; }
+@property --li { syntax: '<number>'; inherits: false; initial-value: 0; }
+@property --liquid-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+html {
+  font-size: var(--font-size);
+}
+
+body {
+  margin: 0;
+  color: var(--cynthia-ink);
+  font-family: Manrope, 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  /* 界面文字默认不可框选，只有输入框和明确允许的文本区域可以选中。 */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea,
+[contenteditable='true'],
+.select-text,
+.selectable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 放进 base 层，避免无层样式盖掉 Tailwind 的 text-sm / leading-*，否则译文框与灰字镜像行高不一致。 */
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    font: inherit;
+  }
+}
+
+textarea {
+  scrollbar-width: thin;
+  scrollbar-color: #b9c4dc transparent;
+  caret-color: #4f46e5;
+}
+
+/* 译文框逐行占位：与 textarea 同字体、同行高，保证黑字与灰字不重叠。 */
+.ghost-line { min-height: 1.85em; }
+.ghost-line.ghost-spacer { white-space: pre-wrap; overflow-wrap: break-word; }
+.ghost-line.ghost-hint { height: 1.85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 与 textarea 使用同宽度的 thin 滚动槽，保证自动折行位置完全一致（滚动条本身透明）。 */
+.ghost-mirror {
+  overflow-x: hidden;
+  overflow-y: scroll;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  scrollbar-gutter: stable;
+}
+/* 单句字幕/歌词输入框的灰斜体原文提示 */
+.unit-input::placeholder {
+  color: #98a6c1;
+  font-style: italic;
+}
+
+/* 滚动条与 Figma 玻璃质感保持一致 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #b9c4dc88;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9aa9c888;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ===== 液态玻璃：光标驱动的镜面高光与折射 ===== */
+.liquid-surface {
+  --lx: 50%;
+  --ly: 50%;
+  --li: 0;
+  background-image:
+    radial-gradient(300px circle at var(--lx) var(--ly), rgb(255 255 255 / calc(.62 * var(--li))), transparent 68%),
+    radial-gradient(520px circle at var(--lx) var(--ly), rgb(142 170 255 / calc(.13 * var(--li))), transparent 72%),
+    radial-gradient(420px circle at var(--lx) var(--ly), rgb(255 214 244 / calc(.08 * var(--li))), transparent 78%);
+  transition:
+    --lx .3s cubic-bezier(.22, 1, .36, 1),
+    --ly .3s cubic-bezier(.22, 1, .36, 1),
+    --li .38s ease;
+}
+
+/* 折射彩边：只画 1.4px 的渐变环，不影响内容与命中测试 */
+.liquid-edge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  padding: 1.4px;
+  background: conic-gradient(from var(--liquid-angle),
+    rgb(255 255 255 / .95), rgb(150 200 255 / .42), rgb(255 190 235 / .3),
+    rgb(170 255 240 / .34), rgb(255 255 255 / .92));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  animation: liquid-edge-spin 16s linear infinite;
+}
+@keyframes liquid-edge-spin { to { --liquid-angle: 360deg; } }
+
+/* 悬停时斜向光泽扫过 */
+.liquid-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.liquid-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -40% -80%;
+  z-index: 0;
+  background: linear-gradient(105deg, transparent 38%, rgb(255 255 255 / .75) 49%, rgb(255 255 255 / .18) 55%, transparent 66%);
+  transform: translateX(-75%);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform .62s cubic-bezier(.22, 1, .36, 1), opacity .3s ease;
+}
+.liquid-sheen:hover::before {
+  transform: translateX(75%);
+  opacity: 1;
+}
+
+/* 弹性按压：按下收缩、松开带轻微回弹 */
+.liquid-press {
+  transition: transform .42s cubic-bezier(.2, 1.5, .35, 1), box-shadow .3s ease, background-color .25s ease;
+}
+.liquid-press:active:not(:disabled) {
+  transform: scale(.93);
+  transition-duration: .09s;
+}
+
+/* 背景光斑保持静止：动画 background-position 会让整页每帧重绘，是卡顿主因之一。 */
+.liquid-ambient {
+  background-image:
+    radial-gradient(ellipse at 5% 10%, #effaff 0%, transparent 46%),
+    radial-gradient(ellipse at 82% 14%, #dcd7ff 0%, transparent 56%),
+    radial-gradient(ellipse at 44% 74%, #f5f7ff 0%, transparent 52%),
+    linear-gradient(125deg, #d9e9fc, #f0e7fc);
+  background-size: 125% 125%, 125% 125%, 125% 125%, 100% 100%;
+}
+
+/* 翻译加载中的微光动效 */
+@keyframes cynthia-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.cynthia-shimmer {
+  background: linear-gradient(90deg, #eef1ff 25%, #ffffff 50%, #eef1ff 75%);
+  background-size: 200% 100%;
+  animation: cynthia-shimmer 1.4s linear infinite;
+}
+
+/* ===== 弹性动效：多段关键帧模拟液体的拉伸、回弹与聚焦 ===== */
+@keyframes cynthia-pop-left {
+  0%   { opacity: 0; transform: translateX(16px) scale(.3, .8); filter: blur(11px); border-radius: 999px; }
+  42%  { opacity: 1; transform: translateX(-5px) scale(1.045, .97); filter: blur(2px); border-radius: 26px; }
+  68%  { transform: translateX(2px) scale(.99, 1.012); filter: blur(0); border-radius: 18px; }
+  86%  { transform: translateX(-1px) scale(1.004, .998); }
+  100% { opacity: 1; transform: none; filter: blur(0); border-radius: 16px; }
+}
+@keyframes cynthia-pop-up {
+  0%   { opacity: 0; transform: translateY(-16px) scale(.78, .55); filter: blur(10px); border-radius: 999px; }
+  45%  { opacity: 1; transform: translateY(4px) scale(1.03, 1.045); filter: blur(1.5px); border-radius: 25px; }
+  72%  { transform: translateY(-3px) scale(.99, .988); filter: blur(0); }
+  88%  { transform: translateY(1px) scale(1.006, 1.004); }
+  100% { opacity: 1; transform: none; filter: blur(0); border-radius: 16px; }
+}
+/* 页面级动效只用 opacity / transform：整页 clip-path 圆扩散 + filter: blur 在 backdrop-filter 上
+   会迫使 GPU 每帧重栅格化整页，是设置页打开卡顿的根因；现在交给合成器完成。 */
+@keyframes cynthia-page-in {
+  0%   { opacity: 0; transform: translate3d(0, 12px, 0) scale(.992); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cynthia-page-out {
+  0%   { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translate3d(0, 8px, 0) scale(.994); }
+}
+@keyframes cynthia-section-in {
+  0%   { opacity: 0; transform: translate3d(0, 12px, 0); }
+  62%  { opacity: 1; transform: translate3d(0, -3px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cynthia-menu-confirm {
+  0%   { opacity: .3; transform: translateX(-12px) scale(.88); filter: blur(5px); }
+  55%  { opacity: 1; transform: translateX(5px) scale(1.04); filter: blur(0); }
+  78%  { transform: translateX(-2px) scale(.99); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes liquid-rise {
+  0%   { opacity: 0; transform: translate3d(0, 14px, 0) scale(.985); }
+  65%  { opacity: 1; transform: translate3d(0, -2px, 0) scale(1.002); }
+  100% { opacity: 1; transform: none; }
+}
+
+.cynthia-pop-left {
+  transform-origin: right center;
+  animation: cynthia-pop-left .52s cubic-bezier(.22, 1, .36, 1) both;
+}
+.cynthia-pop-up {
+  transform-origin: top center;
+  animation: cynthia-pop-up .48s cubic-bezier(.22, 1, .36, 1) both;
+}
+/* 菜单：从触发点弹性铺开，关闭时像液滴一样回吸收拢（只用 transform/opacity，合成器直接完成） */
+@keyframes cynthia-menu-in {
+  0%   { opacity: 0; transform: translate3d(6px, -10px, 0) scale(.86, .58); }
+  45%  { opacity: 1; transform: translate3d(-2px, 3px, 0) scale(1.024, 1.042); }
+  72%  { transform: translate3d(1px, -2px, 0) scale(.993, .99); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cynthia-menu-out {
+  0%   { opacity: 1; transform: translate3d(0, 0, 0) scale(1, 1); }
+  26%  { opacity: .96; transform: translate3d(2px, -3px, 0) scale(.98, .88); }
+  62%  { opacity: .52; transform: translate3d(6px, -11px, 0) scale(.9, .56); }
+  100% { opacity: 0; transform: translate3d(10px, -18px, 0) scale(.8, .26); }
+}
+@keyframes cynthia-menu-item-out {
+  0%   { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(9px, -2px, 0); }
+}
+.cynthia-menu-in {
+  transform-origin: top right;
+  animation: cynthia-menu-in .4s cubic-bezier(.22, 1, .36, 1) both;
+}
+.cynthia-menu-out {
+  transform-origin: top right;
+  animation: cynthia-menu-out .26s cubic-bezier(.32, .7, .28, 1) both;
+  pointer-events: none;
+}
+.cynthia-menu-out > * {
+  animation: cynthia-menu-item-out .19s cubic-bezier(.4, 0, 1, 1) both;
+}
+.cynthia-page-in { animation: cynthia-page-in .24s cubic-bezier(.22, 1, .36, 1) both; }
+.cynthia-page-out { animation: cynthia-page-out .18s cubic-bezier(.4, 0, 1, 1) both; }
+.cynthia-section-in { animation: cynthia-section-in .36s cubic-bezier(.22, 1, .36, 1) both; }
+.cynthia-menu-confirm { animation: cynthia-menu-confirm .42s cubic-bezier(.22, 1, .36, 1) both; }
+
+.liquid-stagger > * { animation: liquid-rise .46s cubic-bezier(.22, 1, .36, 1) both; }
+.liquid-stagger > *:nth-child(2) { animation-delay: 55ms; }
+.liquid-stagger > *:nth-child(3) { animation-delay: 110ms; }
+.liquid-stagger > *:nth-child(n+4) { animation-delay: 165ms; }
+
+/* ===== 弹窗：从触发点弹性生长，遮罩同步聚焦 ===== */
+@keyframes cynthia-dialog-in {
+  0%   { opacity: 0; transform: translateY(26px) scale(.86, .78); filter: blur(14px) saturate(1.4); border-radius: 60px; }
+  48%  { opacity: 1; transform: translateY(-7px) scale(1.035, 1.02); filter: blur(2px) saturate(1.15); border-radius: 30px; }
+  74%  { transform: translateY(3px) scale(.992, .995); filter: blur(0); }
+  90%  { transform: translateY(-1px) scale(1.004); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+@keyframes cynthia-dialog-out {
+  0%   { opacity: 1; transform: none; filter: none; }
+  100% { opacity: 0; transform: translateY(14px) scale(.9); filter: blur(9px); }
+}
+@keyframes cynthia-backdrop-in {
+  0%   { background-color: rgb(41 63 111 / 0); backdrop-filter: blur(0); }
+  100% { background-color: rgb(41 63 111 / .35); backdrop-filter: blur(3px); }
+}
+@keyframes cynthia-backdrop-out {
+  0%   { background-color: rgb(41 63 111 / .35); backdrop-filter: blur(3px); }
+  100% { background-color: rgb(41 63 111 / 0); backdrop-filter: blur(0); }
+}
+dialog[open] { animation: cynthia-dialog-in .5s cubic-bezier(.22, 1, .36, 1) both; }
+dialog[open]::backdrop { animation: cynthia-backdrop-in .42s ease both; }
+dialog.cynthia-dialog-out { animation: cynthia-dialog-out .24s cubic-bezier(.55, 0, .8, .3) both; }
+dialog.cynthia-dialog-out::backdrop { animation: cynthia-backdrop-out .24s ease both; }
+dialog[open] > form > * { animation: liquid-rise .48s cubic-bezier(.22, 1, .36, 1) both; }
+dialog[open] > form > *:nth-child(2) { animation-delay: 65ms; }
+dialog[open] > form > *:nth-child(3) { animation-delay: 120ms; }
+
+/* ===== 放大的查词面板：只用合成器友好的 transform / opacity，避免大面积 filter: blur 重栅格化 ===== */
+@keyframes cynthia-panel-expand {
+  0%   { opacity: .5; transform: scale(.945) translate3d(0, 16px, 0); }
+  60%  { opacity: 1; transform: scale(1.006) translate3d(0, -4px, 0); }
+  82%  { transform: scale(.998) translate3d(0, 1px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes cynthia-panel-collapse {
+  0%   { transform: none; }
+  45%  { opacity: .86; transform: scale(.976) translate3d(0, 8px, 0); }
+  100% { opacity: 1; transform: none; }
+}
+.cynthia-panel-expand {
+  transform-origin: center center;
+  animation: cynthia-panel-expand .42s cubic-bezier(.22, 1, .36, 1) both;
+}
+/* 放大态覆盖面积很大：暂停折射彩边旋转，避免每帧重绘整块面板的遮罩渐变 */
+.cynthia-panel-expand.liquid-edge::after { animation: none; }
+.cynthia-panel-collapse {
+  transform-origin: center center;
+  animation: cynthia-panel-collapse .3s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* ===== 按钮与输入框：放在 base 层，避免覆盖 Tailwind 的 transform utility ===== */
+@layer base {
+  :where(button):not(:disabled) {
+    transition: transform .34s cubic-bezier(.2, 1.4, .35, 1),
+                box-shadow .34s cubic-bezier(.22, 1, .36, 1),
+                background-color .26s ease, color .26s ease, filter .3s ease;
+  }
+  :where(button):not(:disabled):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 9px 22px #3a4b7926;
+    filter: saturate(1.09);
+  }
+  :where(button):not(:disabled):active {
+    transform: scale(.94);
+    transition-duration: .09s;
+  }
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='file']), textarea, select) {
+    transition: border-color .28s ease,
+                box-shadow .38s cubic-bezier(.22, 1, .36, 1),
+                background-color .28s ease;
+  }
+}
+/* 聚焦态放在无层样式中，才能盖过 Tailwind utilities 层里的边框色 */
+:where(input:not([type='checkbox']):not([type='radio']):not([type='file']), textarea, select):focus {
+  border-color: #8b8fe0;
+  animation: liquid-field-focus .48s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes liquid-field-focus {
+  0%   { box-shadow: inset 0 1px 3px #3a4b7912, 0 0 0 0 #6366f100, 0 0 0 0 #4f46e500; }
+  55%  { box-shadow: inset 0 1px 3px #3a4b7912, 0 0 0 6px #6366f12e, 0 10px 26px #4f46e514; }
+  100% { box-shadow: inset 0 1px 3px #3a4b7912, 0 0 0 3px #6366f124, 0 10px 26px #4f46e514; }
+}
+
+/* 分类共享滑块：液体般滑动而非逐个切换背景 */
+.liquid-indicator {
+  transition:
+    transform .58s cubic-bezier(.2, 1.25, .3, 1),
+    height .4s cubic-bezier(.22, 1, .36, 1),
+    --lx .3s cubic-bezier(.22, 1, .36, 1),
+    --ly .3s cubic-bezier(.22, 1, .36, 1),
+    --li .38s ease;
+  box-shadow: inset 0 1px 2px #fff, 0 6px 18px #3a4b7926;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cynthia-pop-left, .cynthia-pop-up, .cynthia-menu-in, .cynthia-menu-out,
+  .cynthia-menu-out > *, .cynthia-page-in, .cynthia-page-out,
+  .cynthia-section-in, .cynthia-menu-confirm, .cynthia-shimmer,
+  .liquid-ambient, .liquid-edge::after, .liquid-stagger > *,
+  .cynthia-panel-expand, .cynthia-panel-collapse, .cynthia-panel-expand > *,
+  dialog[open], dialog[open]::backdrop, dialog[open] > form > *,
+  :where(button), :where(input, textarea, select) {
+    animation: none;
+  }
+  .liquid-surface, .liquid-indicator, .liquid-sheen::before, .liquid-press,
+  :where(button):not(:disabled), :where(input, textarea, select) {
+    transition: none;
+  }
+}
