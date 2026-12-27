@@ -3,6 +3,8 @@ dist/
 release/
 release-new/
 Cynthia Translate Desktop/
+installer/.stage/
+installer/*.nsi
 .workbuddy/
 *.log
 .DS_Store

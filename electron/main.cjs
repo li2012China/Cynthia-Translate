@@ -140,7 +140,7 @@ function createWindow() {
 function registerIpc() {
   ipcMain.handle('desktop:info', () => ({
     isPackaged: app.isPackaged,
-    version: app.getVersion(),
+    version: '1',
     platform: process.platform,
     dataDir: app.getPath('userData'),
     packsDir: packsRoot(),
